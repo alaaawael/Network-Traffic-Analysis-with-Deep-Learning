@@ -1,59 +1,99 @@
-# Network-Traffic-Analysis-with-Deep-Learning
-This project implements a network traffic analysis system using deep learning to classify network packets as normal or malicious. It leverages the KDD Cup dataset for training and uses Scapy for real-time packet sniffing.
-Features
+# Network Traffic Analysis with Deep Learning
 
-Loads and preprocesses the KDD Cup 10% dataset.
-Builds and trains a neural network to classify network traffic.
-Generates adversarial examples using the Fast Gradient Method (FGM).
-Performs real-time packet capture and prediction using Scapy.
-Logs captured packets with predictions to a file.
+Classify network packets as normal or malicious with a small neural network, then sniff live traffic and label it as it arrives.
 
-Requirements
+<!-- Screenshot: drop the console output of a live capture here, e.g. ![Live capture](docs/capture.png) -->
 
-Python 3.x
-TensorFlow
-Scapy
-Pandas
-NumPy
-Matplotlib
-Scikit-learn
-Ensure all dependencies are installed via pip install -r requirements.txt.
+## What it does
 
-Installation
+Two halves in one script. First it trains a classifier on the KDD Cup 1999 dataset to separate normal traffic from attacks. Then it captures real packets from a network interface with Scapy, turns each one into the same feature vector the model was trained on, and prints a prediction for every packet while writing them to a log.
 
-Clone the repository:git clone https://github.com/alaaawael/network-traffic-analysis.git
-cd network-traffic-analysis
+The problem it solves: an intrusion detector that only works on a saved CSV is not an intrusion detector. This one runs against live traffic.
 
+## Features
 
-Install the required packages:pip install -r requirements.txt
+- Loads and preprocesses the KDD Cup 1999 10% subset (41 features, one label)
+- Trains a Keras classifier on the processed features and reports accuracy and loss curves
+- Generates adversarial examples with the Fast Gradient Method to test how brittle the model is
+- Captures live packets with Scapy and classifies each one in real time
+- Writes every prediction to `packet_log.txt` with a timestamp
 
+## Tech stack
 
-Place the KDD Cup dataset (kddcup.data_10_percent_corrected) in the specified path or update the path in the code.
+- Python 3
+- TensorFlow / Keras
+- Scapy for packet capture
+- pandas, NumPy, scikit-learn
+- Matplotlib for the training plots
 
-Usage
+## Project structure
 
-Run the script:python SourceCode.py
+```
+Network-Traffic-Analysis-with-Deep-Learning/
+├── SourceCode.py          # training, evaluation, adversarial examples, live capture
+├── requirements.txt
+├── LICENSE                # MIT
+├── output.jpg             # training accuracy and loss curves
+├── output example.jpg     # example console output during capture
+└── packet_log.txt         # predictions written during a capture run
+```
 
+## Setup
 
-The script will load the dataset, train the model, and start sniffing packets on the specified interface (e.g., "Wi-Fi") for 30 seconds.
-Packet predictions and logs will be printed to the console and saved to packet_log.txt.
+```bash
+git clone https://github.com/alaaawael/Network-Traffic-Analysis-with-Deep-Learning.git
+cd Network-Traffic-Analysis-with-Deep-Learning
 
-Dataset
+python -m venv venv
+# Windows: venv\Scripts\activate
+# macOS / Linux:
+source venv/bin/activate
 
-The project uses the KDD Cup 1999 dataset (10% subset).
-Download it from KDD Cup 1999 and place it in the specified directory.
+pip install -r requirements.txt
+```
 
-Output
+Download the dataset, `kddcup.data_10_percent_corrected`, from the KDD Cup 1999 page and put it where the script expects it, or change the path at the top of `SourceCode.py`.
 
-Training and validation accuracy/loss plots are displayed.
-Real-time packet predictions are logged to packet_log.txt.
+Live capture needs permission to open a raw socket. Run as administrator on Windows, or with `sudo` on macOS and Linux.
 
-Contributing
-Feel free to fork this repository and submit pull requests. Please ensure any changes are tested and documented.
-License
-This project is licensed under the MIT License - see the LICENSE file for details.
-Acknowledgments
+## Usage
 
-KDD Cup 1999 dataset contributors.
-Scapy and TensorFlow communities for their excellent tools.
+```bash
+python SourceCode.py
+```
 
+The script trains the model, prints the evaluation, then sniffs on the interface named in the script (default `Wi-Fi`) for about 30 seconds. Change the interface name to your own, which you can list with:
+
+```python
+from scapy.all import get_if_list
+print(get_if_list())
+```
+
+Predictions look like this and are also appended to `packet_log.txt`:
+
+```
+2026-05-23 17:11:04 | 192.168.1.7 -> 142.250.200.14 | TCP | normal (0.98)
+2026-05-23 17:11:05 | 192.168.1.7 -> 45.33.32.156   | TCP | malicious (0.87)
+```
+
+## Results
+
+`output.jpg` shows the training curves from a full run. Accuracy on the held-out split is high, but note that KDD Cup 1999 is an old dataset and its attack classes are easier than real traffic, so the number should be read as a sanity check rather than a production claim.
+
+## What I learned
+
+- Turning raw packets into the feature vector a model expects, which is most of the work in any traffic classifier.
+- Feature scaling and label encoding for a wide tabular dataset.
+- Why adversarial examples matter: a small perturbation changes the prediction, which says a lot about how much a model like this can be trusted.
+- Capturing packets with Scapy and running inference inside the capture callback without dropping traffic.
+
+## What is next
+
+- Wrap the classifier behind a FastAPI endpoint so packets can be scored from another process.
+- Train on a modern dataset (CICIDS2017) and compare.
+- Add a rolling window that flags a burst of malicious packets rather than single packets.
+- Package it with Docker, with `--net=host` for capture.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
