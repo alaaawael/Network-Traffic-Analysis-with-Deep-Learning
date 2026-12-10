@@ -2,7 +2,9 @@
 
 Classify network packets as normal or malicious with a small neural network, then sniff live traffic and label it as it arrives.
 
-<!-- Screenshot: drop the console output of a live capture here, e.g. ![Live capture](docs/capture.png) -->
+![Training curves](images/kdd-training-curves.png)
+
+Training and validation accuracy and loss for each of the 20 epochs.
 
 ## What it does
 
@@ -52,9 +54,18 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Download the dataset, `kddcup.data_10_percent_corrected`, from the KDD Cup 1999 page and put it where the script expects it, or change the path at the top of `SourceCode.py`.
+Then get the data, either way round:
 
-Live capture needs permission to open a raw socket. Run as administrator on Windows, or with `sudo` on macOS and Linux.
+1. Download `kddcup.data_10_percent.gz` from the [KDD Cup 1999 page](https://kdd.ics.uci.edu/databases/kddcup99/kddcup99.html) and unzip it, or let scikit-learn fetch it:
+
+   ```python
+   from sklearn.datasets import fetch_kddcup99
+   data = fetch_kddcup99(percent10=True)
+   ```
+
+2. Set the dataset path at the top of `SourceCode.py`.
+
+That is everything the training and evaluation path needs. The live capture half needs root and a network interface (administrator on Windows, `sudo` on macOS and Linux), so if you want to reproduce the results below, the training path is the one to follow.
 
 ## Usage
 
@@ -78,7 +89,28 @@ Predictions look like this and are also appended to `packet_log.txt`:
 
 ## Results
 
-`output.jpg` shows the training curves from a full run. Accuracy on the held-out split is high, but note that KDD Cup 1999 is an old dataset and its attack classes are easier than real traffic, so the number should be read as a sanity check rather than a production claim.
+A 20-epoch run on the KDD Cup 1999 10% file: 494,021 training rows, 163,027 test rows.
+
+| Metric | Value |
+| --- | --- |
+| Test accuracy | 0.9988 |
+| Test loss | 0.0060 |
+| Accuracy after the FGM attack (eps 0.1) | 0.743 |
+| Loss after the FGM attack (eps 0.1) | 2.27 |
+
+Per class:
+
+| Class | Precision | Recall |
+| --- | --- | --- |
+| dos | ~1.00 | ~1.00 |
+| normal | ~1.00 | ~1.00 |
+| probe | 0.99 | 0.96 |
+| r2l | 0.87 | 0.88 |
+| u2r | 0.00 | 0.00 |
+
+Two things to read these numbers with. Roughly 79% of the dataset is `dos` traffic, so a model that handles `dos` and `normal` already scores close to 1.0, and the headline accuracy is flattered by that mix. And `u2r` is not learned at all: 19 test samples, none of them caught. The `r2l` and `u2r` rows are where a detector like this would actually be judged, and they are the weak part.
+
+The adversarial rows say the rest: the same model falls from 0.9988 to 0.743 under a small FGM perturbation. KDD Cup 1999 is also an old dataset with easier attack classes than real traffic, so treat the clean accuracy as a sanity check rather than a production claim.
 
 ## What I learned
 
